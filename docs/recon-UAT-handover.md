@@ -51,7 +51,7 @@ After each run, check the **Income Summary** sheet in the downloaded file and th
 
 **Primary check:** "Actual Released (Shopee)" must equal Shopee's actual payout for that month, to the cent. Cross-check against the payout figure in the income file's Summary tab plus any adjustment.
 
-**Secondary check:** a Service Fee row (`SC`) and, where applicable, an Adjustment row (`AJ`) and a Refund Timing row (`RT`) appear in the Income Compiled sheet. `RT` rows show up only for months with refunds of earlier-month sales.
+**Secondary check:** a Service Fee row (`SC`) and, where applicable, an Adjustment row (`AJ`) and a Refund Timing row (`RT`) appear in the Income Compiled sheet. `RT` rows show up only for months with refunds of earlier-month sales. A `BD` row shows the container deposit (BCRS) on orders that have one.
 
 **Unattributed:** should stay tiny (a few dollars, well under 0.1% of released). It's the leftover cent-level rounding once refund timing is handled. The values above are the current figures for reference; small drift is fine, large swings are not.
 
@@ -66,7 +66,7 @@ After each run, check the **Income Summary** sheet in the downloaded file and th
 ## File requirements (hard errors if wrong)
 
 - Orders file must have a sheet named **orders** (lowercase). Income file must have sheets named **Income**, **Summary**, and **Adjustment**.
-- Real product SKUs must not be `RF`, `LC`, `TF`, `CF`, `SF`, `VR`, `SC`, `AJ`, or `RT` — these are reserved for the fee/adjustment/timing rows.
+- Real product SKUs must not be `RF`, `LC`, `TF`, `CF`, `SF`, `VR`, `SC`, `AJ`, `RT`, or `BD` — these are reserved for the fee/adjustment/timing/deposit rows.
 
 ## Out of scope / known
 

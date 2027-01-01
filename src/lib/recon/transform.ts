@@ -1,5 +1,6 @@
 import type { OrderRow, IncomeRow } from './schema';
 import type { RawOrderRow, RawIncomeRow } from './readers';
+import { round2 } from './round';
 
 export function filterCompletedOrders(rows: RawOrderRow[]): RawOrderRow[] {
   return rows.filter((r) => r.orderStatus === 'Completed');
@@ -12,16 +13,28 @@ export function computeOrderTotals(rows: RawOrderRow[]): OrderRow[] {
   }));
 }
 
+// An order can list one SKU on several lines (e.g. split across price tiers). Shopee
+// pays them as one income row, so sum them rather than keeping only the first.
+export function combineOrderLines(rows: OrderRow[]): OrderRow[] {
+  const acc = new Map<string, OrderRow>();
+  for (const r of rows) {
+    const k = [r.orderId, r.productName, r.sku].join('\u0000');
+    const cur = acc.get(k);
+    if (cur) {
+      cur.quantity += r.quantity;
+      cur.totalOrderAmount += r.totalOrderAmount;
+    } else {
+      acc.set(k, { ...r });
+    }
+  }
+  return [...acc.values()];
+}
+
 function num(v: unknown): number {
   if (typeof v === 'number') return v;
   if (v == null) return 0;
   const n = Number(v);
   return Number.isNaN(n) ? 0 : n;
-}
-
-function round2(n: number): number {
-  const sign = n < 0 ? -1 : 1;
-  return sign * Number(Math.round(Number(Math.abs(n) + 'e+2')) + 'e-2');
 }
 
 export function filterSkuView(rows: RawIncomeRow[]): RawIncomeRow[] {
@@ -53,6 +66,8 @@ export function computeIncomeAggregates(rows: RawIncomeRow[]): IncomeRow[] {
       orderId: r.orderId,
       productName: r.productName,
       productPrice: num(r['Product Price']),
+      // Absent from exports that predate the scheme; num() reads that as 0.
+      bcrsDeposit: num(r['Beverage Container Return Scheme (BCRS) Deposit']),
       refundAmount: num(r['Refund Amount']),
       totalReleased: num(r['Total Released Amount (S$)']),
       totalShippingFee,

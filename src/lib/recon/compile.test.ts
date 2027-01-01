@@ -10,7 +10,7 @@ import { readFixtureSheet } from './__tests__/fixtures';
 
 function m(over: Partial<MergedRow> = {}): MergedRow {
   return {
-    orderId: 'O1', productName: 'P1', productPrice: 100, refundAmount: 0,
+    orderId: 'O1', productName: 'P1', productPrice: 100, bcrsDeposit: 0, refundAmount: 0,
     totalReleased: 95, totalShippingFee: -2, commissionFee: -1, transactionFee: -1,
     vouchersAndRebates: 0, lostCompensation: 0, serviceFee: 0,
     sku: 'S1', quantity: 1, totalOrderAmount: 100, ...over,
@@ -122,6 +122,7 @@ test('buildIncomeCompiled matches Output_Updated.xlsx[Income Compiled] row-by-ro
     orderId: asStr(r['Order ID']),
     productName: asStr(r['Product Name']),
     productPrice: asNum(r['Product Price']),
+    bcrsDeposit: 0,
     refundAmount: asNum(r['Refund Amount']),
     totalReleased: asNum(r['Total Released Amount (S$)']),
     totalShippingFee: asNum(r['Total Shipping Fee']),
@@ -144,7 +145,7 @@ test('buildIncomeCompiled matches Output_Updated.xlsx[Income Compiled] row-by-ro
     totalOrderAmount: asNum(r['Total Order Amount']),
   }));
 
-  const NEW_ROW_TYPES = new Set(['VR', 'SC', 'AJ', 'RT']);
+  const NEW_ROW_TYPES = new Set(['VR', 'SC', 'AJ', 'RT', 'BD']);
   // Approach (a): strip VR/SC/AJ rows from actual before comparing to the old expected fixture.
   const actual = buildIncomeCompiled(merged).filter((r) => !NEW_ROW_TYPES.has(r.sku));
 

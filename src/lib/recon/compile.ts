@@ -1,11 +1,7 @@
 import type { MergedRow, CompiledRow, AdjustmentData } from './schema';
 import { SYNTHETIC_SKUS } from './schema';
 import { PipelineError } from './errors';
-
-function round2(n: number): number {
-  const sign = n < 0 ? -1 : 1;
-  return sign * Number(Math.round(Number(Math.abs(n) + 'e+2')) + 'e-2');
-}
+import { round2 } from './round';
 
 const isSynthetic: ReadonlySet<string> = new Set<string>(SYNTHETIC_SKUS);
 
@@ -89,6 +85,14 @@ export function serviceFeeRows(merged: MergedRow[]): CompiledRow[] {
   return aggregateByOrder(merged, 'serviceFee', 'SC', 'Service Fee');
 }
 
+// Container deposit collected from the buyer and passed on in the payout. Listed on its
+// own so it isn't mistaken for product revenue.
+export function bcrsDepositRows(merged: MergedRow[]): CompiledRow[] {
+  return aggregateByOrder(
+    merged.filter((r) => r.bcrsDeposit !== 0), 'bcrsDeposit', 'BD', 'BCRS Deposit',
+  );
+}
+
 // Refund Timing (RT): when a refund this month is for a sale released in a PRIOR
 // month, the income file shows the gross refund but Total Released = 0 (or partial).
 // The gross RF row over-subtracts, so per-refunded-order we add an RT row carrying
@@ -104,7 +108,7 @@ export function refundTimingRows(merged: MergedRow[]): CompiledRow[] {
   for (const r of merged) {
     if (!refundedOrders.has(r.orderId)) continue;
     const components =
-      r.productPrice + r.refundAmount + r.totalShippingFee + r.commissionFee +
+      r.productPrice + r.bcrsDeposit + r.refundAmount + r.totalShippingFee + r.commissionFee +
       r.transactionFee + r.vouchersAndRebates + r.lostCompensation + r.serviceFee;
     residual.set(r.orderId, (residual.get(r.orderId) ?? 0) + (r.totalReleased - components));
   }
@@ -136,6 +140,7 @@ export function buildIncomeCompiled(merged: MergedRow[], adjustment: AdjustmentD
     ...shippingRows(merged),
     ...vouchersAndRebatesRows(merged),
     ...serviceFeeRows(merged),
+    ...bcrsDepositRows(merged),
     ...refundTimingRows(merged),
     ...adjustmentRows(adjustment),
   ];
