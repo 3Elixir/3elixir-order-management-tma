@@ -128,6 +128,7 @@ test('computeIncomeAggregates produces canonical IncomeRow shape', () => {
     orderId: 'O1',
     productName: 'P1',
     productPrice: 100,
+    bcrsDeposit: 0,
     refundAmount: 0,
     totalReleased: 95,
     totalShippingFee: 2,           // 5 + (-3) = 2

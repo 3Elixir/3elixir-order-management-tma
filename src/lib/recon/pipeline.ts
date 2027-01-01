@@ -1,6 +1,6 @@
 import { readOrders, readIncome, readIncomeSummary, readAdjustments } from './readers';
 import {
-  filterCompletedOrders, computeOrderTotals,
+  filterCompletedOrders, computeOrderTotals, combineOrderLines,
   filterSkuView, computeIncomeAggregates,
 } from './transform';
 import { leftJoin, unmatched } from './join';
@@ -26,34 +26,28 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
     readAdjustments(incomeBuf),
   ]);
 
-  // Combine current + previous month orders, deduplicate on orderId + sku
-  const seen = new Set<string>();
-  const combinedOrdersRaw = [...ordersRaw, ...ordersPrevRaw].filter((r) => {
-    const key = `${r.orderId}\x00${r.sku}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  // An order can appear in both files; the current-month file has its latest status.
+  const currentIds = new Set(ordersRaw.map((r) => r.orderId));
+  const allOrdersRaw = [...ordersRaw, ...ordersPrevRaw.filter((r) => !currentIds.has(r.orderId))];
 
-  // Current month orders only vs combined orders (used for compiled/unmatched)
-  // The previous month file supplements the join for unmatched income rows but must NOT
-  // contribute to breakdown totals — otherwise settled carryover orders inflate them.
-  const currentOrders = computeOrderTotals(filterCompletedOrders(ordersRaw));
-  const orders = computeOrderTotals(filterCompletedOrders(combinedOrdersRaw));
+  const orders = combineOrderLines(computeOrderTotals(filterCompletedOrders(allOrdersRaw)));
   const income = computeIncomeAggregates(filterSkuView(incomeRaw));
   const merged = leftJoin(income, orders);
   const unmatchedRows = unmatched(merged);
   const compiled = buildIncomeCompiled(merged, adjustment);
-  // Build breakdown from income × current-month orders only (mirrors Python Merged_DF).
-  // Using combined orders here would include previous-month carryover orders that appear
-  // in the income file, doubling the totals.
-  const mergedCurrentOnly = leftJoin(income, currentOrders);
-  const pivotInput = mergedCurrentOnly.filter(
+  // The breakdown covers what was paid out this month, whichever month it was ordered in.
+  // Joining from income already leaves out orders that haven't been paid.
+  const matchedRows = merged.filter(
     (r): r is typeof r & Required<Pick<typeof r, 'sku' | 'quantity' | 'totalOrderAmount'>> =>
       r.sku != null && r.quantity != null && r.totalOrderAmount != null,
-  );
-  const unmatchedIncomeRows = mergedCurrentOnly.filter((r) => r.sku == null);
-  const breakdown = buildProductBreakdown(pivotInput, unmatchedIncomeRows);
+  ).map((r) => ({
+    ...r,
+    // Product Price is what Shopee paid on. It is 0 when a row only refunds a sale paid in
+    // an earlier month, so neither its revenue nor its units belong to this month.
+    quantity: r.productPrice === 0 && r.totalOrderAmount !== 0 ? 0 : r.quantity,
+    totalOrderAmount: r.productPrice,
+  }));
+  const breakdown = buildProductBreakdown(matchedRows, unmatchedRows);
   const totalOrderAmount = compiled.reduce((sum, r) => sum + r.totalOrderAmount, 0);
   const summary = { ...buildIncomeSummary(income, summaryTab, adjustment), totalOrderAmount };
 
@@ -65,7 +59,8 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
     releasedGap,
     actualFees: Math.abs(summaryTab.totalExpenses),
     adjustments: adjustment.total,
-    flagged: Math.abs(releasedGap) > 0.5,
+    // Negated so a NaN gap is flagged too.
+    flagged: !(Math.abs(releasedGap) <= 0.5),
   };
 
   const unmatchedOut = unmatchedRows.map((r) => ({

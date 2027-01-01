@@ -28,7 +28,7 @@ export const INCOME_REQUIRED = [
   'Lost Compensation',
 ] as const;
 
-export const SYNTHETIC_SKUS = ['RF', 'LC', 'TF', 'CF', 'SF', 'VR', 'SC', 'AJ', 'RT'] as const;
+export const SYNTHETIC_SKUS = ['RF', 'LC', 'TF', 'CF', 'SF', 'VR', 'SC', 'AJ', 'RT', 'BD'] as const;
 export type SyntheticSku = (typeof SYNTHETIC_SKUS)[number];
 
 export type OrderRow = {
@@ -44,6 +44,7 @@ export type IncomeRow = {
   orderId: string;
   productName: string;
   productPrice: number;
+  bcrsDeposit: number;
   refundAmount: number;
   totalReleased: number;
   totalShippingFee: number;
