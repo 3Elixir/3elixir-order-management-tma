@@ -14,7 +14,7 @@ export const summaryStatsSchema = z.object({
   compiledRows: z.number(),
   unmatchedCount: z.number(),
   releasedGap: z.number(),
-  gapFlagged: z.boolean(),
+  problems: z.array(z.string()),
   needsReview: z.boolean(),
   payoutMonths: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
   missingOrderMonths: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
@@ -34,7 +34,8 @@ export function buildCaption(reconId: string, stats: SummaryStats): string {
       `• Order file missing for ${monthList(stats.missingOrderMonths)}`,
     stats.unmatchedCount > 0 &&
       `• ${stats.unmatchedCount} payout${stats.unmatchedCount === 1 ? ' has' : 's have'} no matching order`,
-    stats.gapFlagged && `• Our total is off by ${fmtSGD(stats.releasedGap)}`,
+    ...stats.problems.slice(0, 3).map((p) => `• ${htmlEscape(p)}`),
+    stats.problems.length > 3 && `• And ${stats.problems.length - 3} more, see the app`,
   ].filter((w): w is string => typeof w === 'string');
 
   return [

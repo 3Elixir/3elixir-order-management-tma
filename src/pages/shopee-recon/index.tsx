@@ -129,7 +129,6 @@ export default function Home() {
           <ResultCard
             summary={result.previews.summary}
             payoutMonths={result.summaryStats.payoutMonths}
-            gapFlagged={result.summaryStats.gapFlagged}
             needsReview={result.summaryStats.needsReview}
           />
 
@@ -137,6 +136,7 @@ export default function Home() {
             count={result.unmatched.count}
             rows={result.unmatched.rows}
             missingOrderMonths={result.summaryStats.missingOrderMonths}
+            problems={result.summaryStats.problems}
           />
 
           <details className="mt-1 text-sm text-muted-foreground">

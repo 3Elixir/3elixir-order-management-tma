@@ -9,12 +9,13 @@ type Props = {
   count: number;
   rows: UnmatchedRow[];
   missingOrderMonths: string[];
+  problems: string[];
 };
 
-export function UnmatchedBanner({ count, rows, missingOrderMonths }: Props) {
+export function UnmatchedBanner({ count, rows, missingOrderMonths, problems }: Props) {
   const [open, setOpen] = useState(false);
   const wrongMonth = missingOrderMonths.length > 0;
-  if (count === 0 && !wrongMonth) return null;
+  if (count === 0 && problems.length === 0) return null;
   const total = rows.reduce((sum, r) => sum + r.totalReleased, 0);
 
   return (
@@ -39,7 +40,7 @@ export function UnmatchedBanner({ count, rows, missingOrderMonths }: Props) {
           <AlertTitle className="text-base font-medium leading-snug">
             {count > 0
               ? `${count} payout${count === 1 ? ' has' : 's have'} no matching order`
-              : 'Check your order files'}
+              : "This doesn't add up"}
           </AlertTitle>
           <AlertDescription className="space-y-1">
             {wrongMonth && (
@@ -48,7 +49,8 @@ export function UnmatchedBanner({ count, rows, missingOrderMonths }: Props) {
                 {missingOrderMonths.length === 1 ? 'that file' : 'those files'} and run it again.
               </p>
             )}
-            {count > 0 && <p>They add up to {fmtSGD(total)}, shown as Unmatched below.</p>}
+            {count > 0 && <p>Shopee paid {fmtSGD(total)} for them. Their sales are under Unmatched below.</p>}
+            {problems.map((p) => <p key={p}>{p}</p>)}
           </AlertDescription>
 
           {rows.length > 0 && (

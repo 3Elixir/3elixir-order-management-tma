@@ -49,7 +49,7 @@ test('e2e: full pipeline produces correct structural output for Feb 2026', async
   expect(result.reconciliation).toHaveProperty('actualReleased');
   expect(result.reconciliation).toHaveProperty('attributedReleased');
   expect(result.reconciliation).toHaveProperty('releasedGap');
-  expect(result.reconciliation).toHaveProperty('flagged');
+  expect(result.reconciliation).toMatchObject({ problems: [], needsReview: false });
   expect(result.reconciliation.actualReleased).toBeCloseTo(36046.38, 2);
 
   // ---- Unmatched ----

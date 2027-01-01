@@ -5,7 +5,7 @@ const stats: SummaryStats = {
   totalOrderAmount: 34902.39, actualReleased: 28381.37, commissionFee: -3016.19,
   transactionFee: -1133.07, totalShippingFee: -749.32, serviceFee: -1348.77, adjustments: -12.55,
   uniqueOrders: 200, skuCount: 80, compiledRows: 1500, unmatchedCount: 0,
-  releasedGap: 0, gapFlagged: false, needsReview: false, payoutMonths: ['2026-09'], missingOrderMonths: [],
+  releasedGap: 0, problems: [], needsReview: false, payoutMonths: ['2026-09'], missingOrderMonths: [],
 };
 
 test('caption shows what Shopee paid, every fee and the adjustments', () => {
@@ -22,6 +22,6 @@ test('caption warns instead of saying it matches when something needs checking',
 });
 
 test('caption stays under the Telegram 1024 character limit', () => {
-  const html = buildCaption('R-20270101-104318-4BD8', { ...stats, needsReview: true, unmatchedCount: 263, releasedGap: 12.5, gapFlagged: true, missingOrderMonths: ['2026-10', '2026-11'] });
+  const html = buildCaption('R-20270101-104318-4BD8', { ...stats, needsReview: true, unmatchedCount: 263, releasedGap: 12.5, problems: Array.from({ length: 9 }, () => 'x'.repeat(150)), missingOrderMonths: ['2026-10', '2026-11'] });
   expect(html.length).toBeLessThan(1024);
 });

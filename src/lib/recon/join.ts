@@ -1,12 +1,9 @@
 import type { OrderRow, IncomeRow, MergedRow } from './schema';
+import { MONEY_FIELDS } from './schema';
+import { compareMoney } from './order-totals';
 import { round2 } from './round';
 
 const key = (orderId: string, productName: string) => `${orderId}\u0000${productName}`;
-
-const MONEY_FIELDS = [
-  'productPrice', 'bcrsDeposit', 'refundAmount', 'totalReleased', 'totalShippingFee',
-  'commissionFee', 'transactionFee', 'vouchersAndRebates', 'lostCompensation', 'serviceFee',
-] as const satisfies readonly (keyof IncomeRow)[];
 
 function groupBy<T>(rows: T[], keyOf: (r: T) => string): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -19,24 +16,66 @@ function groupBy<T>(rows: T[], keyOf: (r: T) => string): Map<string, T[]> {
   return map;
 }
 
-function closest<T>(candidates: T[], distance: (c: T) => number): T {
-  return candidates.reduce((best, c) => (distance(c) < distance(best) ? c : best));
-}
+// Sorting first makes every tie below independent of the order rows appear in the file.
+const compareLines = (a: OrderRow, b: OrderRow) =>
+  a.totalOrderAmount - b.totalOrderAmount ||
+  (a.returnedQuantity ?? 0) - (b.returnedQuantity ?? 0) ||
+  (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0) ||
+  a.quantity - b.quantity;
 
-// The income file carries no SKU, so variants of one product share a join key. Pair each
-// income row with the order line nearest in price; spare lines go to their nearest row.
-function pairByPrice(income: IncomeRow[], orders: OrderRow[]): Map<IncomeRow, OrderRow[]> {
-  const pairs = new Map<IncomeRow, OrderRow[]>(income.map((i) => [i, []]));
-  const remaining = [...orders];
-  for (const i of income) {
-    if (remaining.length === 0) break;
-    const line = closest(remaining, (o) => Math.abs(o.totalOrderAmount - i.productPrice));
-    remaining.splice(remaining.indexOf(line), 1);
-    pairs.get(i)!.push(line);
+const MAX_COMBINATIONS = 50_000;
+
+// The income file carries no SKU, so variants of one product share a join key. Give each order
+// line to an income row so that prices fit best. When prices tie, prefer giving every row a
+// line, and refunded rows the lines the order file says were returned.
+function pairLines(income: IncomeRow[], orders: OrderRow[]): Map<IncomeRow, OrderRow[]> {
+  const rows = [...income].sort(compareMoney);
+  const lines = [...orders].sort(compareLines);
+  const pairs = new Map<IncomeRow, OrderRow[]>(rows.map((r) => [r, []]));
+  const assign = (choice: number[]) =>
+    lines.forEach((line, i) => pairs.get(rows[choice[i]!]!)!.push(line));
+
+  if (rows.length === 1) {
+    assign(lines.map(() => 0));
+    return pairs;
   }
-  for (const o of remaining) {
-    pairs.get(closest(income, (i) => Math.abs(o.totalOrderAmount - i.productPrice)))!.push(o);
+  if (rows.length ** lines.length > MAX_COMBINATIONS) {
+    // Too many to try: biggest line first, to the row with the most price left to cover.
+    const left = rows.map((r) => r.productPrice);
+    const choice: number[] = [];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const best = left.indexOf(Math.max(...left));
+      choice[i] = best;
+      left[best]! -= lines[i]!.totalOrderAmount;
+    }
+    assign(choice);
+    return pairs;
   }
+
+  let best: { choice: number[]; cost: number; mismatches: number } | null = null;
+  const choice = lines.map(() => 0);
+  const tryFrom = (i: number): void => {
+    if (i < lines.length) {
+      for (let r = 0; r < rows.length; r++) {
+        choice[i] = r;
+        tryFrom(i + 1);
+      }
+      return;
+    }
+    let cost = 0;
+    let mismatches = 0;
+    rows.forEach((row, r) => {
+      const mine = lines.filter((_, j) => choice[j] === r);
+      cost += (row.productPrice - mine.reduce((s, l) => s + l.totalOrderAmount, 0)) ** 2;
+      const returned = mine.some((l) => (l.returnedQuantity ?? 0) > 0);
+      if (mine.length === 0 || returned !== (row.refundAmount !== 0)) mismatches++;
+    });
+    const better =
+      !best || cost < best.cost - 1e-6 || (cost <= best.cost + 1e-6 && mismatches < best.mismatches);
+    if (better) best = { choice: [...choice], cost, mismatches };
+  };
+  tryFrom(0);
+  if (best) assign((best as { choice: number[] }).choice);
   return pairs;
 }
 
@@ -56,6 +95,15 @@ function splitAcross(row: IncomeRow, lines: OrderRow[]): MergedRow[] {
   });
 }
 
+// More income rows than order lines, e.g. a refund listed separately. Keep the closest line's
+// SKU, but don't count the line twice.
+function extraRow(row: IncomeRow, orders: OrderRow[]): MergedRow {
+  const amount = row.productPrice || Math.abs(row.refundAmount);
+  const distance = (o: OrderRow) => Math.abs(o.totalOrderAmount - amount);
+  const line = [...orders].sort((a, b) => distance(a) - distance(b) || compareLines(a, b))[0]!;
+  return { ...row, sku: line.sku, quantity: 0, totalOrderAmount: 0 };
+}
+
 // Left-join income onto order lines. Every income dollar and every order line appears
 // exactly once in the result.
 export function leftJoin(income: IncomeRow[], orders: OrderRow[]): MergedRow[] {
@@ -63,14 +111,13 @@ export function leftJoin(income: IncomeRow[], orders: OrderRow[]): MergedRow[] {
   const incomeByKey = groupBy(income, (i) => key(i.orderId, i.productName));
   const pairs = new Map<IncomeRow, OrderRow[]>();
   for (const [k, rows] of incomeByKey) {
-    for (const [i, lines] of pairByPrice(rows, ordersByKey.get(k) ?? [])) pairs.set(i, lines);
+    for (const [i, lines] of pairLines(rows, ordersByKey.get(k) ?? [])) pairs.set(i, lines);
   }
   return income.flatMap((i): MergedRow[] => {
     const lines = pairs.get(i) ?? [];
     if (lines.length > 0) return splitAcross(i, lines);
-    // More income rows than order lines: keep the SKU, but don't count the line twice.
-    const fallback = ordersByKey.get(key(i.orderId, i.productName))?.[0];
-    return [fallback ? { ...i, sku: fallback.sku, quantity: 0, totalOrderAmount: 0 } : { ...i }];
+    const candidates = ordersByKey.get(key(i.orderId, i.productName));
+    return [candidates ? extraRow(i, candidates) : { ...i }];
   });
 }
 
