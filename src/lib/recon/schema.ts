@@ -81,7 +81,10 @@ export type PivotRow = {
 };
 
 export type SummaryRow = {
+  // Product sales before refunds and fees; equals the Product Breakdown total.
   totalOrderAmount: number;
+  // Sum of every Income Compiled row; should equal actualReleased.
+  attributedReleased: number;
   totalReleased: number;
   commissionFee: number;
   transactionFee: number;
@@ -128,5 +131,10 @@ export type Reconciliation = {
   releasedGap: number;
   actualFees: number;
   adjustments: number;
+  // The released gap alone is too big.
   flagged: boolean;
+  payoutMonths: string[];
+  missingOrderMonths: string[];
+  // Anything a person should look at: a gap, unmatched payouts or a missing month.
+  needsReview: boolean;
 };

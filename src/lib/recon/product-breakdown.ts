@@ -27,19 +27,20 @@ export function buildProductBreakdown(rows: BreakdownInput[], unmatchedRows: Mer
     }))
     .sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
 
-  // Append fees from income rows that had no matching order (preserves parity with Income Summary)
+  // Append income rows that had no matching order, so the totals still equal Shopee's.
+  const unmatchedSales = unmatchedRows.reduce((sum, r) => sum + r.productPrice, 0);
   const unmatchedFees = unmatchedRows.reduce(
     (sum, r) => sum + r.commissionFee + r.transactionFee + r.totalShippingFee + r.serviceFee,
     0,
   );
-  if (unmatchedFees !== 0) {
+  if (unmatchedFees !== 0 || unmatchedSales !== 0) {
     result.push({
       sku: '(Unmatched)',
       totalQuantity: 0,
       revenuePerUnit: 0,
-      totalOrderAmount: 0,
+      totalOrderAmount: unmatchedSales,
       totalFees: unmatchedFees,
-      netRevenue: unmatchedFees,
+      netRevenue: unmatchedSales + unmatchedFees,
     });
   }
 

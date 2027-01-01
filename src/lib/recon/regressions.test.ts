@@ -5,7 +5,7 @@ import { ORDERS_REQUIRED, INCOME_REQUIRED } from './schema';
 import { round2 } from './round';
 
 // Synthetic workbooks reproducing the shapes found in the Sep-Nov 2026 exports.
-type Order = { id: string; product: string; sku: string; price: number; qty: number };
+type Order = { id: string; product: string; sku: string; price: number; qty: number; created?: string };
 type Income = { id: string; product: string; price: number; released: number } & Record<string, unknown>;
 
 const BCRS = 'Beverage Container Return Scheme (BCRS) Deposit';
@@ -17,8 +17,8 @@ async function toBuffer(wb: ExcelJS.Workbook): Promise<Buffer> {
 async function ordersFile(rows: Order[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('orders');
-  ws.addRow([...ORDERS_REQUIRED]);
-  for (const r of rows) ws.addRow([r.id, r.product, r.sku, r.price, r.qty, 'Completed']);
+  ws.addRow([...ORDERS_REQUIRED, 'Order Creation Date']);
+  for (const r of rows) ws.addRow([r.id, r.product, r.sku, r.price, r.qty, 'Completed', r.created]);
   return toBuffer(wb);
 }
 
@@ -27,7 +27,7 @@ async function incomeFile(rows: Income[]): Promise<Buffer> {
   const summary = wb.addWorksheet('Summary');
   summary.addRow(['3. Total Released Amount', null, null, rows.reduce((s, r) => s + r.released, 0)]);
   const ws = wb.addWorksheet('Income');
-  const headers = [...INCOME_REQUIRED, BCRS];
+  const headers = [...INCOME_REQUIRED, BCRS, 'Payout Completed Date'];
   ws.addRow(['Order Info']);
   ws.addRow(['Order Income']);
   ws.addRow(headers);
@@ -147,4 +147,34 @@ test('a refund of a sale paid in an earlier month is not counted as a new sale',
     ],
   );
   expect(res.previews.breakdown[0]).toMatchObject({ sku: 'S', totalQuantity: 1, totalOrderAmount: 50 });
+});
+
+const AUG: Order = { id: 'O1', product: 'P', sku: 'S', price: 30, qty: 1, created: '2026-08-30 10:00' };
+const SEP: Order = { id: 'O2', product: 'P', sku: 'S', price: 50, qty: 1, created: '2026-09-02 10:00' };
+const SEP_INCOME: Income[] = [
+  { id: 'O1', product: 'P', price: 30, released: 28, 'Commission fee (Incl. GST)': -2, 'Payout Completed Date': '2026-09-03' },
+  { id: 'O2', product: 'P', price: 50, released: 47, 'Commission fee (Incl. GST)': -3, 'Payout Completed Date': '2026-09-09' },
+];
+
+test('right files need no review, in either order', async () => {
+  for (const [a, b] of [[SEP, AUG], [AUG, SEP]] as const) {
+    const { reconciliation } = await run([a], [b], SEP_INCOME);
+    expect(reconciliation).toMatchObject({ needsReview: false, missingOrderMonths: [], payoutMonths: ['2026-09'] });
+  }
+});
+
+test('unmatched payouts need review even though the money adds up', async () => {
+  const { reconciliation, unmatched } = await run([SEP], [SEP], SEP_INCOME);
+  expect(reconciliation.flagged).toBe(false);
+  expect(unmatched.count).toBe(1);
+  expect(reconciliation).toMatchObject({ needsReview: true, missingOrderMonths: ['2026-08'] });
+});
+
+test('Total Order Amount equals the breakdown total, with or without unmatched payouts', async () => {
+  for (const prev of [AUG, SEP]) {
+    const { previews } = await run([SEP], [prev], SEP_INCOME);
+    expect(previews.summary.totalOrderAmount).toBe(80);
+    expect(previews.breakdown.reduce((s, r) => s + r.totalOrderAmount, 0)).toBe(80);
+    expect(previews.summary.attributedReleased).toBeCloseTo(75, 6);
+  }
 });

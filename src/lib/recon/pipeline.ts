@@ -7,6 +7,7 @@ import { leftJoin, unmatched } from './join';
 import { buildIncomeCompiled } from './compile';
 import { buildProductBreakdown } from './product-breakdown';
 import { buildIncomeSummary } from './summary';
+import { distinctMonths, missingOrderMonths } from './periods';
 import { writeWorkbook } from './writer';
 import type { CompiledRow, SummaryRow, ProductBreakdownRow, Reconciliation, UnmatchedRow } from './schema';
 
@@ -48,19 +49,30 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
     totalOrderAmount: r.productPrice,
   }));
   const breakdown = buildProductBreakdown(matchedRows, unmatchedRows);
-  const totalOrderAmount = compiled.reduce((sum, r) => sum + r.totalOrderAmount, 0);
-  const summary = { ...buildIncomeSummary(income, summaryTab, adjustment), totalOrderAmount };
+  const attributedReleased = compiled.reduce((sum, r) => sum + r.totalOrderAmount, 0);
+  const totalOrderAmount = breakdown.reduce((sum, r) => sum + r.totalOrderAmount, 0);
+  const summary: SummaryRow = {
+    ...buildIncomeSummary(income, summaryTab, adjustment), totalOrderAmount, attributedReleased,
+  };
 
   const actualReleased = summary.actualReleased;
-  const releasedGap = totalOrderAmount - actualReleased;
+  const releasedGap = attributedReleased - actualReleased;
+  // Negated so a NaN gap is flagged too.
+  const flagged = !(Math.abs(releasedGap) <= 0.5);
+  const payoutMonths = distinctMonths(filterSkuView(incomeRaw).map((r) => r['Payout Completed Date']));
+  const missingMonths = missingOrderMonths(
+    payoutMonths, distinctMonths(allOrdersRaw.map((r) => r.createdAt)),
+  );
   const reconciliation: Reconciliation = {
     actualReleased,
-    attributedReleased: totalOrderAmount,
+    attributedReleased,
     releasedGap,
     actualFees: Math.abs(summaryTab.totalExpenses),
     adjustments: adjustment.total,
-    // Negated so a NaN gap is flagged too.
-    flagged: !(Math.abs(releasedGap) <= 0.5),
+    flagged,
+    payoutMonths,
+    missingOrderMonths: missingMonths,
+    needsReview: flagged || unmatchedRows.length > 0 || missingMonths.length > 0,
   };
 
   const unmatchedOut = unmatchedRows.map((r) => ({

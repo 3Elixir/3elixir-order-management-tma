@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import formidable, { type File as FormidableFile } from "formidable";
 import { runPipeline } from "~/lib/recon/pipeline";
 import { SchemaError, ParseError, PipelineError } from "~/lib/recon/errors";
+import type { SummaryStats } from "~/lib/recon/caption";
 import { put as putDownload } from "~/lib/recon/downloadStore";
 import { generateReconId, outputFilename } from "~/lib/recon/reconId";
 
@@ -97,18 +98,23 @@ export default async function handler(
       unmatched: result.unmatched,
     });
     const { compiled, breakdown, summary } = result.previews;
-    const summaryStats = {
-      totalReleased: summary.totalReleased,
+    const summaryStats: SummaryStats = {
+      totalOrderAmount: summary.totalOrderAmount,
       commissionFee: summary.commissionFee,
       transactionFee: summary.transactionFee,
       totalShippingFee: summary.totalShippingFee,
+      serviceFee: summary.serviceFee,
+      adjustments: summary.adjustments,
       uniqueOrders: new Set(compiled.map((r) => r.orderId).filter(Boolean)).size,
       skuCount: breakdown.length,
       compiledRows: compiled.length,
       unmatchedCount: result.unmatched.count,
       actualReleased: result.reconciliation.actualReleased,
       releasedGap: result.reconciliation.releasedGap,
-      reconciliationFlagged: result.reconciliation.flagged,
+      gapFlagged: result.reconciliation.flagged,
+      needsReview: result.reconciliation.needsReview,
+      payoutMonths: result.reconciliation.payoutMonths,
+      missingOrderMonths: result.reconciliation.missingOrderMonths,
     };
     return res.status(200).json({
       reconId,
