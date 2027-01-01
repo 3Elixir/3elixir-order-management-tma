@@ -7,21 +7,8 @@ import { ErrorDisplay, type ApiError } from '~/components/shopee-recon/error-dis
 import { DownloadButton } from '~/components/shopee-recon/download-button';
 import { SummaryCards } from '~/components/shopee-recon/summary-cards';
 import { Button } from '~/components/ui/button';
+import type { SummaryStats } from '~/lib/recon/caption';
 import type { CompiledRow, SummaryRow, ProductBreakdownRow, UnmatchedRow } from '~/lib/recon/schema';
-
-type SummaryStats = {
-  totalReleased: number;
-  commissionFee: number;
-  transactionFee: number;
-  totalShippingFee: number;
-  uniqueOrders: number;
-  skuCount: number;
-  compiledRows: number;
-  unmatchedCount: number;
-  actualReleased: number;
-  releasedGap: number;
-  reconciliationFlagged: boolean;
-};
 
 type Result = {
   reconId: string;
@@ -149,12 +136,12 @@ export default function Home() {
           {/* File summary — stack on mobile, inline on sm+ */}
           <div className="mt-2 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
             <p className="flex min-w-0 items-baseline gap-1">
-              <span className="shrink-0 font-medium text-foreground">Orders (T):</span>
+              <span className="shrink-0 font-medium text-foreground">Orders, this month:</span>
               <span className="truncate font-mono text-xs">{orders?.name ?? '—'}</span>
             </p>
             <span className="hidden text-border sm:inline">·</span>
             <p className="flex min-w-0 items-baseline gap-1">
-              <span className="shrink-0 font-medium text-foreground">Orders (T-1):</span>
+              <span className="shrink-0 font-medium text-foreground">Orders, last month:</span>
               <span className="truncate font-mono text-xs">{ordersPrev?.name ?? '—'}</span>
             </p>
             <span className="hidden text-border sm:inline">·</span>
@@ -168,18 +155,18 @@ export default function Home() {
           <div className="mt-4">
             <SummaryCards
               summary={result.previews.summary}
-              reconciliation={{
-                actualReleased: result.summaryStats.actualReleased,
-                releasedGap: result.summaryStats.releasedGap,
-                reconciliationFlagged: result.summaryStats.reconciliationFlagged,
-              }}
+              actualReleased={result.summaryStats.actualReleased}
+              gapFlagged={result.summaryStats.gapFlagged}
+              needsReview={result.summaryStats.needsReview}
             />
           </div>
 
-          {/* Unmatched banner */}
-          {result.unmatched.count > 0 && (
-            <UnmatchedBanner count={result.unmatched.count} rows={result.unmatched.rows} />
-          )}
+          <UnmatchedBanner
+            count={result.unmatched.count}
+            rows={result.unmatched.rows}
+            payoutMonths={result.summaryStats.payoutMonths}
+            missingOrderMonths={result.summaryStats.missingOrderMonths}
+          />
 
           {/* Tabs */}
           <ResultTabs
@@ -218,8 +205,8 @@ export default function Home() {
           {/* File pills */}
           <div className="grid gap-3 md:grid-cols-2">
             {[
-              { label: 'Orders export (current month)', file: orders },
-              { label: 'Orders export (previous month)', file: ordersPrev },
+              { label: 'Orders export (this month)', file: orders },
+              { label: 'Orders export (last month)', file: ordersPrev },
               { label: 'Income Released export', file: income },
             ].map(({ label, file }) => (
               <div
@@ -277,8 +264,8 @@ export default function Home() {
 
         {/* Dropzones */}
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <FileDropzone label="Orders export (current month, T)" file={orders} onFile={setOrders} />
-          <FileDropzone label="Orders export (previous month, T-1)" file={ordersPrev} onFile={setOrdersPrev} />
+          <FileDropzone label="Orders export (this month)" file={orders} onFile={setOrders} />
+          <FileDropzone label="Orders export (last month)" file={ordersPrev} onFile={setOrdersPrev} />
           <FileDropzone label="Income Released export" file={income} onFile={setIncome} />
         </div>
 

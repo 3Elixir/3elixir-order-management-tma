@@ -1,6 +1,6 @@
 # Shopee Recon — UAT Handover
 
-**Build:** branch `staging`, commit `d2a0891`
+**Build:** branch `staging`
 **Feature area:** Shopee reconciliation tool — `/shopee-recon`
 
 ## What changed
@@ -14,6 +14,11 @@ Concretely:
 4. New **"Actual Released (Shopee)"** and **"Unattributed"** figures on the results screen.
 5. **Refund timing is now handled.** When a refund this month is for a sale that was paid out in an earlier month, Shopee shows the full refund but releases $0 for it. The tool keeps the gross refund (`RF`) and adds a **Refund Timing (`RT`)** row carrying the prior-month offset, so each refunded order ties to what Shopee actually released. This was the main reason the per-product rows didn't add up before.
 6. **Service Fee now reads on both Shopee export formats.** Shopee renamed the per-row Service Fee column between exports — older files (Jul–Sep 2025) use the human label `Service Fee (incl. GST)`, newer files (Nov 2025+) use the raw key `ps_finance_pdf_income_service_fee_for_SG`. The tool now matches both. Before this fix, the older format silently read per-row service fee as 0, which inflated the "Unattributed" figure by the whole month's service fee (Aug/Sep were ~1.3%). The headline **Actual Released** was never affected — it comes from the Summary tab — so the payout always tied.
+
+7. **The result says when it can't be trusted.** "Matches Shopee" only shows when the totals agree, every payout has an order, and the order files cover the payout month and the month before. Otherwise it says "Needs checking" and names the missing month.
+8. **Labels changed.** "Attributed" is now "Our total", "Actual Released (Shopee)" is "Shopee paid" on screen, and "Unattributed" is "Difference". The older names below mean the same figures.
+9. **"Total Order Amount" now always means product sales before refunds**, on screen and in the Income Summary sheet. It used to show the released amount there. The Income Compiled column is now "Amount (S$)", and Product Breakdown ends with a Total row.
+10. **The Telegram message matches the screen**, including service fee, adjustments and any warning.
 
 ## What to test
 

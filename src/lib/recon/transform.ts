@@ -7,7 +7,7 @@ export function filterCompletedOrders(rows: RawOrderRow[]): RawOrderRow[] {
 }
 
 export function computeOrderTotals(rows: RawOrderRow[]): OrderRow[] {
-  return rows.map(({ orderStatus: _ignored, ...rest }) => ({
+  return rows.map(({ orderStatus: _status, createdAt: _created, ...rest }) => ({
     ...rest,
     totalOrderAmount: rest.dealPrice * rest.quantity,
   }));

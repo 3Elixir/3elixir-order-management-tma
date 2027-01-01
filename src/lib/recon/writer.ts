@@ -5,12 +5,14 @@ type SheetSpec = {
   name: string;
   headers: string[];
   rows: (string | number | null)[][];
+  totalRow?: (string | number | null)[];
 };
 
 function addSheet(wb: ExcelJS.Workbook, spec: SheetSpec): void {
   const ws = wb.addWorksheet(spec.name);
   ws.addRow(spec.headers);
   for (const r of spec.rows) ws.addRow(r);
+  if (spec.totalRow) ws.addRow(spec.totalRow).font = { bold: true };
   ws.getRow(1).font = { bold: true };
   // Compute column widths: max(header, max cell length) + 2
   ws.columns = spec.headers.map((h, i) => {
@@ -40,7 +42,8 @@ export async function writeWorkbook(input: {
   const wb = new ExcelJS.Workbook();
   addSheet(wb, {
     name: 'Income Compiled',
-    headers: ['SKU Reference No.', 'Order ID', 'Product Name', 'Quantity', 'Total Order Amount'],
+    // Rows include fees and refunds, so this is not the order amount.
+    headers: ['SKU Reference No.', 'Order ID', 'Product Name', 'Quantity', 'Amount (S$)'],
     rows: input.compiled.map((r) => [r.sku, r.orderId, r.productName, r.quantity, r.totalOrderAmount]),
   });
   addSheet(wb, {
@@ -61,12 +64,20 @@ export async function writeWorkbook(input: {
       r.totalFees,
       r.totalOrderAmount,
     ]),
+    totalRow: [
+      'Total',
+      input.breakdown.reduce((s, r) => s + r.totalQuantity, 0),
+      null,
+      input.breakdown.reduce((s, r) => s + r.netRevenue, 0),
+      input.breakdown.reduce((s, r) => s + r.totalFees, 0),
+      input.breakdown.reduce((s, r) => s + r.totalOrderAmount, 0),
+    ],
   });
   addSheet(wb, {
     name: 'Income Summary',
     headers: [
       'Total Order Amount',
-      'Total Released Amount (S$)',
+      'Released Before Adjustments (S$)',
       'Commission fee (Incl. GST)',
       'Transaction Fee (Incl. Gst)',
       'Total Shipping Fee',
@@ -75,7 +86,7 @@ export async function writeWorkbook(input: {
       'Adjustments',
       'Actual Released Amount',
       'Total Expenses',
-      'Unattributed',
+      'Difference',
     ],
     rows: [[
       input.summary.totalOrderAmount,
@@ -88,8 +99,8 @@ export async function writeWorkbook(input: {
       input.summary.adjustments,
       input.summary.actualReleased,
       input.summary.totalExpenses,
-      // Unattributed = attributed (per-product compiled sum) − Shopee's actual released
-      input.summary.totalOrderAmount - input.summary.actualReleased,
+      // Sum of Income Compiled − what Shopee released
+      input.summary.attributedReleased - input.summary.actualReleased,
     ]],
   });
   // Unmatched income rows — income lines that matched no order on (Order ID,

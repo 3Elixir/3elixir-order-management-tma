@@ -10,16 +10,7 @@ export const fmtSGD = (n: number) =>
     minimumFractionDigits: 2,
   }).format(n);
 
-type ReconciliationStats = {
-  actualReleased: number;
-  releasedGap: number;
-  reconciliationFlagged: boolean;
-};
-
-type Props = {
-  summary: SummaryRow;
-  reconciliation?: ReconciliationStats;
-};
+type Props = { summary: SummaryRow; actualReleased: number; gapFlagged: boolean; needsReview: boolean };
 
 // One figure line: label (with a light source hint) on the left, value on the
 // right. Replaces the old per-card layout + coloured source pill on every item.
@@ -40,7 +31,7 @@ function StatRow({
         {label}
         {source && (
           <span className="ml-1 text-[10px] uppercase tracking-wide text-muted-foreground/60">
-            {source === 'shopee' ? 'Shopee' : 'computed'}
+            {source === 'shopee' ? 'from Shopee' : 'added up by tool'}
           </span>
         )}
       </span>
@@ -64,52 +55,48 @@ const SHOPEE_FIGURES: { key: keyof SummaryRow; label: string }[] = [
   { key: 'totalExpenses', label: 'Total Expenses' },
 ];
 const COMPUTED_FIGURES: { key: keyof SummaryRow; label: string }[] = [
-  { key: 'totalReleased', label: 'Total Released (row sum)' },
+  { key: 'totalOrderAmount', label: 'Total Order Amount (before refunds)' },
+  { key: 'totalReleased', label: 'Released before adjustments' },
   { key: 'vouchersAndRebates', label: 'Vouchers & Rebates' },
 ];
 
 const FEE_COUNT = SHOPEE_FIGURES.length + COMPUTED_FIGURES.length;
 
-export function SummaryCards({ summary, reconciliation }: Props) {
+export function SummaryCards({ summary, actualReleased, gapFlagged, needsReview }: Props) {
   const [showFees, setShowFees] = useState(false);
 
-  // Attributed (per-product compiled sum) vs Shopee's actual payout.
-  const attributed = summary.totalOrderAmount;
-  const actualReleased = reconciliation?.actualReleased ?? 0;
-  const unattributed = attributed - actualReleased;
-  const flagged = reconciliation?.reconciliationFlagged ?? false;
+  const difference = summary.attributedReleased - actualReleased;
   const pct =
     actualReleased === 0
       ? null
-      : `${(Math.abs(unattributed / actualReleased) * 100).toFixed(2)}%`;
+      : `${(Math.abs(difference / actualReleased) * 100).toFixed(2)}%`;
 
   return (
     <div className="space-y-3">
-      {reconciliation && (
-        <Card className="p-4">
-          <div className="mb-1 flex items-center justify-between">
-            <p className="text-sm font-semibold">Reconciliation</p>
-            <span
-              className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium ${
-                flagged
-                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-              }`}
-            >
-              {flagged ? 'Gap — review' : 'Ties ✓'}
-            </span>
-          </div>
-          <StatRow label="Attributed" value={attributed} source="computed" />
-          <StatRow label="Actual Released" value={actualReleased} source="shopee" strong />
-          <div className="mt-1 border-t pt-1">
-            <StatRow
-              label={`Unattributed${pct ? ` · ${pct}` : ''}`}
-              value={unattributed}
-              source="computed"
-            />
-          </div>
-        </Card>
-      )}
+      <Card className="p-4">
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-sm font-semibold">Reconciliation</p>
+          <span
+            className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium ${
+              needsReview
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+            }`}
+          >
+            {needsReview ? 'Needs checking' : 'Matches Shopee ✓'}
+          </span>
+        </div>
+        <StatRow label="Our total" value={summary.attributedReleased} source="computed" />
+        <StatRow label="Shopee paid" value={actualReleased} source="shopee" strong />
+        <div className="mt-1 border-t pt-1">
+          <StatRow label={`Difference${pct ? ` · ${pct}` : ''}`} value={difference} />
+          {gapFlagged && (
+            <p className="text-xs text-muted-foreground">
+              A few dollars is usually rounding in Shopee&apos;s file. Check anything bigger.
+            </p>
+          )}
+        </div>
+      </Card>
 
       <Card className="overflow-hidden">
         <button
@@ -139,7 +126,7 @@ export function SummaryCards({ summary, reconciliation }: Props) {
             </div>
             <div>
               <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                Computed by tool
+                Added up by tool
               </p>
               {COMPUTED_FIGURES.map((f) => (
                 <StatRow key={f.key} label={f.label} value={summary[f.key]} />

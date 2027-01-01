@@ -4,7 +4,7 @@ import { writeWorkbook } from './writer';
 import type { SummaryRow, CompiledRow, ProductBreakdownRow } from './schema';
 
 const summary: SummaryRow = {
-  totalOrderAmount: 100, totalReleased: 90, commissionFee: -3, transactionFee: -1,
+  totalOrderAmount: 120, attributedReleased: 100, totalReleased: 90, commissionFee: -3, transactionFee: -1,
   totalShippingFee: -1, vouchersAndRebates: 0, serviceFee: -2, adjustments: 0.5,
   actualReleased: 90.5, totalExpenses: -7,
 };
@@ -29,14 +29,14 @@ test('writeWorkbook Income Summary includes Service Fee, Adjustments, Actual Rel
   expect(headers).toContain('Total Expenses');
 });
 
-test('writeWorkbook Income Summary has an Unattributed column = Total Order Amount - Actual Released', async () => {
+test('writeWorkbook Income Summary has a Difference column = Income Compiled total - Actual Released', async () => {
   const buf = await writeWorkbook({ compiled, breakdown, summary });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
   const ws = wb.getWorksheet('Income Summary')!;
   const headers = ws.getRow(1).values as (string | undefined)[];
-  expect(headers).toContain('Unattributed');
-  const col = headers.indexOf('Unattributed');
+  expect(headers).toContain('Difference');
+  const col = headers.indexOf('Difference');
   const value = ws.getRow(2).getCell(col).value;
   // 100 (attributed) - 90.5 (actual released) = 9.5
   expect(value).toBeCloseTo(9.5, 2);
@@ -92,4 +92,12 @@ test('writeWorkbook Product Breakdown has at least one data row', async () => {
   expect(ws.rowCount).toBeGreaterThan(1);
   const firstDataRow = ws.getRow(2).values as (string | number | null | undefined)[];
   expect(firstDataRow).toContain('SKU-A');
+});
+
+test('writeWorkbook Product Breakdown ends with a total row', async () => {
+  const buf = await writeWorkbook({ compiled, breakdown: [...breakdown, ...breakdown], summary });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+  const ws = wb.getWorksheet('Product Breakdown')!;
+  expect((ws.getRow(ws.rowCount).values as unknown[]).slice(1)).toEqual(['Total', 4, undefined, 90, -10, 100]);
 });

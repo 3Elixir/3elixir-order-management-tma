@@ -1,17 +1,7 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from '~/components/ui/button';
-
-type SummaryStats = {
-  totalReleased: number;
-  commissionFee: number;
-  transactionFee: number;
-  totalShippingFee: number;
-  uniqueOrders: number;
-  skuCount: number;
-  compiledRows: number;
-  unmatchedCount: number;
-};
+import type { SummaryStats } from '~/lib/recon/caption';
 
 export function DownloadButton({
   downloadId,

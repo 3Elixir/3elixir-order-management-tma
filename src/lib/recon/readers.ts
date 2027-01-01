@@ -10,6 +10,7 @@ export type RawOrderRow = {
   dealPrice: number;
   quantity: number;
   orderStatus: string;
+  createdAt?: unknown;
 };
 
 async function loadWorkbook(buffer: Buffer): Promise<ExcelJS.Workbook> {
@@ -93,6 +94,8 @@ export async function readOrders(buffer: Buffer): Promise<RawOrderRow[]> {
   const headers = readHeaderRow(ws, 1);
   checkRequired('orders', headers, ORDERS_REQUIRED);
   const colOf = (name: string) => headers.indexOf(name) + 1;
+  // Only used to check the file covers the right month, so it isn't a required column.
+  const createdCol = colOf('Order Creation Date');
   const out: RawOrderRow[] = [];
   ws.eachRow({ includeEmpty: false }, (row, rowNum) => {
     if (rowNum === 1) return;
@@ -103,6 +106,7 @@ export async function readOrders(buffer: Buffer): Promise<RawOrderRow[]> {
       dealPrice: cellNumber(row.getCell(colOf('Deal Price')).value),
       quantity: cellNumber(row.getCell(colOf('Quantity')).value),
       orderStatus: cellString(row.getCell(colOf('Order Status')).value),
+      createdAt: createdCol > 0 ? row.getCell(createdCol).value : undefined,
     });
   });
   return out;

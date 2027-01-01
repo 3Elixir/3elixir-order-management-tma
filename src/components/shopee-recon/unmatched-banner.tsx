@@ -1,21 +1,22 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
+import { monthList } from '~/lib/recon/periods';
 import type { UnmatchedRow } from '~/lib/recon/schema';
+import { fmtSGD } from './summary-cards';
 
-export const fmtSGD = (n: number) =>
-  new Intl.NumberFormat('en-SG', {
-    style: 'currency',
-    currency: 'SGD',
-    minimumFractionDigits: 2,
-  }).format(n);
+type Props = {
+  count: number;
+  rows: UnmatchedRow[];
+  payoutMonths: string[];
+  missingOrderMonths: string[];
+};
 
-type Props = { count: number; rows?: UnmatchedRow[] };
-
-export function UnmatchedBanner({ count, rows }: Props) {
+export function UnmatchedBanner({ count, rows, payoutMonths, missingOrderMonths }: Props) {
   const [open, setOpen] = useState(false);
-  if (count === 0) return null;
-  const hasRows = !!rows && rows.length > 0;
+  const wrongMonth = missingOrderMonths.length > 0;
+  if (count === 0 && !wrongMonth) return null;
+  const total = rows.reduce((sum, r) => sum + r.totalReleased, 0);
 
   return (
     <Alert className="mt-4 border-yellow-300 bg-yellow-50 text-yellow-900">
@@ -36,15 +37,28 @@ export function UnmatchedBanner({ count, rows }: Props) {
           <line x1="12" y1="17" x2="12.01" y2="17" />
         </svg>
         <div className="min-w-0 flex-1">
-          <AlertTitle className="text-base font-medium">
-            {count} unmatched income row{count === 1 ? '' : 's'}
+          <AlertTitle className="text-base font-medium leading-snug">
+            {count > 0
+              ? `${count} payout${count === 1 ? ' has' : 's have'} no matching order`
+              : 'Check your order files'}
           </AlertTitle>
-          <AlertDescription>
-            Some income rows did not match any order on (Order ID, Product Name).
-            They are still included in totals, but verify the Orders export covers the same period.
+          <AlertDescription className="space-y-2">
+            {wrongMonth && (
+              <p>
+                The income file is for {monthList(payoutMonths)}, but there are no orders from{' '}
+                <strong>{monthList(missingOrderMonths)}</strong>. Upload the missing orders and run
+                it again.
+              </p>
+            )}
+            {count > 0 && (
+              <p>
+                Shopee paid {fmtSGD(total)} for orders that aren&apos;t in your order files. It&apos;s
+                in the totals, but we can&apos;t tell which SKU it belongs to.
+              </p>
+            )}
           </AlertDescription>
 
-          {hasRows && (
+          {rows.length > 0 && (
             <>
               <button
                 type="button"
@@ -52,35 +66,24 @@ export function UnmatchedBanner({ count, rows }: Props) {
                 className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2"
                 aria-expanded={open}
               >
-                {open ? 'Hide' : 'Show'} unmatched rows
+                {open ? 'Hide' : 'Show'} these payouts
                 <ChevronDown
                   className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
                 />
               </button>
 
               {open && (
-                <div className="mt-2 overflow-x-auto rounded-md border border-yellow-300 bg-white/60">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-yellow-300 text-yellow-800">
-                        <th className="px-2 py-1.5 font-medium">Order ID</th>
-                        <th className="px-2 py-1.5 font-medium">Product Name</th>
-                        <th className="px-2 py-1.5 text-right font-medium">Released</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r, i) => (
-                        <tr key={`${r.orderId}-${r.productName}-${i}`} className="border-b border-yellow-200/60 last:border-0">
-                          <td className="whitespace-nowrap px-2 py-1.5 font-mono">{r.orderId || '—'}</td>
-                          <td className="px-2 py-1.5">{r.productName || '—'}</td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
-                            {fmtSGD(r.totalReleased)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="mt-2 divide-y divide-yellow-200 rounded-md border border-yellow-300 bg-white/60 text-xs">
+                  {rows.map((r, i) => (
+                    <li key={`${r.orderId}-${i}`} className="flex items-start justify-between gap-3 px-2 py-1.5">
+                      <div className="min-w-0">
+                        <p className="break-words">{r.productName || '—'}</p>
+                        <p className="font-mono text-yellow-800">{r.orderId || '—'}</p>
+                      </div>
+                      <span className="shrink-0 tabular-nums">{fmtSGD(r.totalReleased)}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </>
           )}
