@@ -114,7 +114,7 @@ export function ResultTabs({ compiled, breakdown, summary }: Props) {
             { key: 'totalOrderAmount', header: 'Amount', format: fmt2, align: 'right' },
           ]}
           footer={{
-            productName: 'Total released',
+            productName: 'Our total',
             totalOrderAmount: fmtSGD(summary.attributedReleased),
           }}
         />

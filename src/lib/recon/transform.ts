@@ -23,6 +23,7 @@ export function combineOrderLines(rows: OrderRow[]): OrderRow[] {
     if (cur) {
       cur.quantity += r.quantity;
       cur.totalOrderAmount += r.totalOrderAmount;
+      cur.returnedQuantity = (cur.returnedQuantity ?? 0) + (r.returnedQuantity ?? 0);
     } else {
       acc.set(k, { ...r });
     }
@@ -41,13 +42,18 @@ export function filterSkuView(rows: RawIncomeRow[]): RawIncomeRow[] {
   return rows.filter((r) => r.viewBy === 'Sku');
 }
 
+export function filterOrderView(rows: RawIncomeRow[]): RawIncomeRow[] {
+  return rows.filter((r) => r.viewBy === 'Order');
+}
+
 export function computeIncomeAggregates(rows: RawIncomeRow[]): IncomeRow[] {
   return rows.map((r) => {
     const totalShippingFee = round2(
       num(r['Shipping Fee Paid by Buyer']) +
         num(r['Shipping Fee Charged by Logistic Provider']) +
         num(r['Shipping Rebate From Shopee']) +
-        num(r['Reverse Shipping Fee']) +
+        // A charge, but Sku rows print it as a positive number.
+        -Math.abs(num(r['Reverse Shipping Fee'])) +
         num(r['Shipping Fee Saver Program Savings']) +
         num(r['Return to Seller Fee']),
     );
@@ -76,6 +82,7 @@ export function computeIncomeAggregates(rows: RawIncomeRow[]): IncomeRow[] {
       vouchersAndRebates,
       lostCompensation,
       serviceFee: num(serviceFeeRaw),
+      orderedAt: r['Order Creation Date'],
     };
   });
 }

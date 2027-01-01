@@ -10,18 +10,11 @@ export function distinctMonths(values: unknown[]): string[] {
   return [...new Set(months)].sort();
 }
 
-function previousMonth(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
-}
-
-// Payouts in a month come from orders placed that month or the one before. Returns the
-// months the order files should have covered but don't. Empty when a file has no dates.
-export function missingOrderMonths(payoutMonths: string[], orderMonths: string[]): string[] {
-  const first = [...payoutMonths].sort()[0];
-  if (!first || orderMonths.length === 0) return [];
-  const covered = new Set(orderMonths);
-  return [...new Set([previousMonth(first), ...payoutMonths])].sort().filter((m) => !covered.has(m));
+// Months that unmatched payouts were ordered in but no order file covers. Going by what's
+// actually unmatched means a shop with no orders last month isn't asked for an empty file.
+export function missingOrderMonths(unmatchedMonths: string[], orderMonths: string[]): string[] {
+  if (orderMonths.length === 0) return [];
+  return unmatchedMonths.filter((m) => !orderMonths.includes(m));
 }
 
 export function monthLabel(month: string): string {

@@ -12,14 +12,12 @@ export const fmtSGD = (n: number) =>
 type Props = {
   summary: SummaryRow;
   payoutMonths: string[];
-  gapFlagged: boolean;
   needsReview: boolean;
 };
 
-// The answer first: what Shopee paid and whether it can be trusted. Our own total only
-// appears when it disagrees, since otherwise it repeats the same number.
-export function ResultCard({ summary, payoutMonths, gapFlagged, needsReview }: Props) {
-  const difference = summary.attributedReleased - summary.actualReleased;
+// The answer first: what Shopee paid and whether it can be trusted. Reasons for doubt are in
+// the banner below.
+export function ResultCard({ summary, payoutMonths, needsReview }: Props) {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between gap-3">
@@ -39,13 +37,6 @@ export function ResultCard({ summary, payoutMonths, gapFlagged, needsReview }: P
       <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight">
         {fmtSGD(summary.actualReleased)}
       </p>
-      {gapFlagged && (
-        <p className="mt-2 border-t pt-2 text-sm text-muted-foreground">
-          Our total is {fmtSGD(summary.attributedReleased)}, a difference of{' '}
-          <span className="font-medium text-foreground">{fmtSGD(difference)}</span>. A few dollars is
-          usually rounding in Shopee&apos;s file. Check anything bigger.
-        </p>
-      )}
     </Card>
   );
 }

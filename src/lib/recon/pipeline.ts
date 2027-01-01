@@ -1,8 +1,10 @@
 import { readOrders, readIncome, readIncomeSummary, readAdjustments } from './readers';
 import {
   filterCompletedOrders, computeOrderTotals, combineOrderLines,
-  filterSkuView, computeIncomeAggregates,
+  filterSkuView, filterOrderView, computeIncomeAggregates,
 } from './transform';
+import { applyOrderTotals } from './order-totals';
+import { findProblems } from './checks';
 import { leftJoin, unmatched } from './join';
 import { buildIncomeCompiled } from './compile';
 import { buildProductBreakdown } from './product-breakdown';
@@ -32,7 +34,10 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
   const allOrdersRaw = [...ordersRaw, ...ordersPrevRaw.filter((r) => !currentIds.has(r.orderId))];
 
   const orders = combineOrderLines(computeOrderTotals(filterCompletedOrders(allOrdersRaw)));
-  const income = computeIncomeAggregates(filterSkuView(incomeRaw));
+  const income = applyOrderTotals(
+    computeIncomeAggregates(filterSkuView(incomeRaw)),
+    computeIncomeAggregates(filterOrderView(incomeRaw)),
+  );
   const merged = leftJoin(income, orders);
   const unmatchedRows = unmatched(merged);
   const compiled = buildIncomeCompiled(merged, adjustment);
@@ -43,9 +48,7 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
       r.sku != null && r.quantity != null && r.totalOrderAmount != null,
   ).map((r) => ({
     ...r,
-    // Product Price is what Shopee paid on. It is 0 when a row only refunds a sale paid in
-    // an earlier month, so neither its revenue nor its units belong to this month.
-    quantity: r.productPrice === 0 && r.totalOrderAmount !== 0 ? 0 : r.quantity,
+    // Price and units are both before refunds.
     totalOrderAmount: r.productPrice,
   }));
   const breakdown = buildProductBreakdown(matchedRows, unmatchedRows);
@@ -57,11 +60,10 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
 
   const actualReleased = summary.actualReleased;
   const releasedGap = attributedReleased - actualReleased;
-  // Negated so a NaN gap is flagged too.
-  const flagged = !(Math.abs(releasedGap) <= 0.5);
+  const problems = findProblems({ income, tab: summaryTab, adjustment, releasedGap });
   const payoutMonths = distinctMonths(filterSkuView(incomeRaw).map((r) => r['Payout Completed Date']));
   const missingMonths = missingOrderMonths(
-    payoutMonths, distinctMonths(allOrdersRaw.map((r) => r.createdAt)),
+    distinctMonths(unmatchedRows.map((r) => r.orderedAt)), distinctMonths(allOrdersRaw.map((r) => r.createdAt)),
   );
   const reconciliation: Reconciliation = {
     actualReleased,
@@ -69,10 +71,10 @@ export async function runPipeline(ordersBuf: Buffer, ordersPrevBuf: Buffer, inco
     releasedGap,
     actualFees: Math.abs(summaryTab.totalExpenses),
     adjustments: adjustment.total,
-    flagged,
+    problems,
     payoutMonths,
     missingOrderMonths: missingMonths,
-    needsReview: flagged || unmatchedRows.length > 0 || missingMonths.length > 0,
+    needsReview: problems.length > 0 || unmatchedRows.length > 0,
   };
 
   const unmatchedOut = unmatchedRows.map((r) => ({
