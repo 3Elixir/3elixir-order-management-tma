@@ -28,7 +28,7 @@ export const INCOME_REQUIRED = [
   'Lost Compensation',
 ] as const;
 
-export const SYNTHETIC_SKUS = ['RF', 'LC', 'TF', 'CF', 'SF', 'VR', 'SC', 'AJ', 'RT', 'BD'] as const;
+export const SYNTHETIC_SKUS = ['RF', 'LC', 'TF', 'CF', 'SF', 'VR', 'SC', 'AJ', 'BD'] as const;
 export type SyntheticSku = (typeof SYNTHETIC_SKUS)[number];
 
 export type OrderRow = {
@@ -38,6 +38,7 @@ export type OrderRow = {
   dealPrice: number;
   quantity: number;
   totalOrderAmount: number;
+  returnedQuantity?: number;
 };
 
 export type IncomeRow = {
@@ -53,7 +54,13 @@ export type IncomeRow = {
   vouchersAndRebates: number;
   lostCompensation: number;
   serviceFee: number;
+  orderedAt?: unknown;
 };
+
+export const MONEY_FIELDS = [
+  'productPrice', 'bcrsDeposit', 'refundAmount', 'totalReleased', 'totalShippingFee',
+  'commissionFee', 'transactionFee', 'vouchersAndRebates', 'lostCompensation', 'serviceFee',
+] as const satisfies readonly (keyof IncomeRow)[];
 
 export type MergedRow = IncomeRow &
   Partial<Pick<OrderRow, 'sku' | 'quantity' | 'totalOrderAmount'>>;
@@ -81,7 +88,10 @@ export type PivotRow = {
 };
 
 export type SummaryRow = {
+  // Product sales before refunds and fees; equals the Product Breakdown total.
   totalOrderAmount: number;
+  // Sum of every Income Compiled row; should equal actualReleased.
+  attributedReleased: number;
   totalReleased: number;
   commissionFee: number;
   transactionFee: number;
@@ -120,6 +130,8 @@ export type IncomeSummaryTab = {
 export type AdjustmentData = {
   total: number;
   items: { orderId: string; amount: number }[];
+  // Sheets in the income file that nothing reads, in case one holds money.
+  unknownSheets?: string[];
 };
 
 export type Reconciliation = {
@@ -128,5 +140,10 @@ export type Reconciliation = {
   releasedGap: number;
   actualFees: number;
   adjustments: number;
-  flagged: boolean;
+  // Anything that doesn't add up, in plain words.
+  problems: string[];
+  payoutMonths: string[];
+  missingOrderMonths: string[];
+  // Anything a person should look at: a problem above or an unmatched payout.
+  needsReview: boolean;
 };

@@ -4,7 +4,7 @@ export function buildIncomeSummary(
   income: IncomeRow[],
   tab: IncomeSummaryTab,
   adjustment: AdjustmentData,
-): Omit<SummaryRow, 'totalOrderAmount'> {
+): Omit<SummaryRow, 'totalOrderAmount' | 'attributedReleased'> {
   const releasedFromRows = income.reduce((s, r) => s + r.totalReleased, 0);
   return {
     totalReleased: releasedFromRows,

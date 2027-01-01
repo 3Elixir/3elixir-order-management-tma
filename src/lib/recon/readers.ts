@@ -10,6 +10,8 @@ export type RawOrderRow = {
   dealPrice: number;
   quantity: number;
   orderStatus: string;
+  createdAt?: unknown;
+  returnedQuantity?: number;
 };
 
 async function loadWorkbook(buffer: Buffer): Promise<ExcelJS.Workbook> {
@@ -93,6 +95,10 @@ export async function readOrders(buffer: Buffer): Promise<RawOrderRow[]> {
   const headers = readHeaderRow(ws, 1);
   checkRequired('orders', headers, ORDERS_REQUIRED);
   const colOf = (name: string) => headers.indexOf(name) + 1;
+  // Only used to check the file covers the right month, so it isn't a required column.
+  const createdCol = colOf('Order Creation Date');
+  // Tells apart two variants at the same price when one was returned.
+  const returnedCol = colOf('Returned quantity');
   const out: RawOrderRow[] = [];
   ws.eachRow({ includeEmpty: false }, (row, rowNum) => {
     if (rowNum === 1) return;
@@ -103,6 +109,8 @@ export async function readOrders(buffer: Buffer): Promise<RawOrderRow[]> {
       dealPrice: cellNumber(row.getCell(colOf('Deal Price')).value),
       quantity: cellNumber(row.getCell(colOf('Quantity')).value),
       orderStatus: cellString(row.getCell(colOf('Order Status')).value),
+      createdAt: createdCol > 0 ? row.getCell(createdCol).value : undefined,
+      returnedQuantity: returnedCol > 0 ? cellNumber(row.getCell(returnedCol).value) || 0 : 0,
     });
   });
   return out;
@@ -155,10 +163,17 @@ export async function readIncomeSummary(buffer: Buffer): Promise<IncomeSummaryTa
   return out;
 }
 
+const KNOWN_SHEETS = new Set(['Summary', 'Service Fee Details', 'Income']);
+
 export async function readAdjustments(buffer: Buffer): Promise<AdjustmentData> {
   const wb = await loadWorkbook(buffer);
-  const ws = wb.getWorksheet('Adjustment');
-  if (!ws) return { total: 0, items: [] };
+  // Shopee leaves the sheet out when a month has no adjustments.
+  const isAdjustment = (name: string) => /^adjustments?$/i.test(name.trim());
+  const unknownSheets = wb.worksheets
+    .map((s) => s.name)
+    .filter((n) => !isAdjustment(n) && !KNOWN_SHEETS.has(n));
+  const ws = wb.worksheets.find((s) => isAdjustment(s.name));
+  if (!ws) return { total: 0, items: [], unknownSheets };
 
   let total = 0;
   let inDetails = false;
@@ -194,5 +209,5 @@ export async function readAdjustments(buffer: Buffer): Promise<AdjustmentData> {
   if (total === 0 && items.length > 0) {
     total = items.reduce((s, i) => s + i.amount, 0);
   }
-  return { total, items };
+  return { total, items, unknownSheets };
 }

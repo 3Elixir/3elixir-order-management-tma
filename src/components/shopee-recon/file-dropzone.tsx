@@ -106,11 +106,11 @@ export function FileDropzone({ label, file, onFile }: Props) {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center gap-2 px-5 py-8 text-muted-foreground">
-            <span className="text-2xl leading-none" aria-hidden="true">
+          <div className="flex items-center justify-center gap-3 px-5 py-5 text-muted-foreground">
+            <span className="text-xl leading-none" aria-hidden="true">
               ⬆
             </span>
-            <p className="text-sm">Click or drop an .xlsx file</p>
+            <p className="text-sm">Choose an .xlsx file</p>
           </div>
         )}
       </Card>

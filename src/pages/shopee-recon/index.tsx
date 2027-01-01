@@ -1,27 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { useInitData } from '@tma.js/sdk-react';
+import { ChevronDown } from 'lucide-react';
 import { FileDropzone } from '~/components/shopee-recon/file-dropzone';
 import { ResultTabs } from '~/components/shopee-recon/result-tabs';
 import { UnmatchedBanner } from '~/components/shopee-recon/unmatched-banner';
 import { ErrorDisplay, type ApiError } from '~/components/shopee-recon/error-display';
 import { DownloadButton } from '~/components/shopee-recon/download-button';
-import { SummaryCards } from '~/components/shopee-recon/summary-cards';
+import { ResultCard } from '~/components/shopee-recon/result-card';
 import { Button } from '~/components/ui/button';
+import type { SummaryStats } from '~/lib/recon/caption';
 import type { CompiledRow, SummaryRow, ProductBreakdownRow, UnmatchedRow } from '~/lib/recon/schema';
-
-type SummaryStats = {
-  totalReleased: number;
-  commissionFee: number;
-  transactionFee: number;
-  totalShippingFee: number;
-  uniqueOrders: number;
-  skuCount: number;
-  compiledRows: number;
-  unmatchedCount: number;
-  actualReleased: number;
-  releasedGap: number;
-  reconciliationFlagged: boolean;
-};
 
 type Result = {
   reconId: string;
@@ -130,56 +118,45 @@ export default function Home() {
             <button
               type="button"
               onClick={reset}
-              className="text-sm font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline transition-colors duration-150"
+              className="-my-3 min-h-11 text-sm font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline transition-colors duration-150"
             >
-              New reconciliation
+              Start over
             </button>
           </div>
         </header>
 
         <main className="mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-8 md:pb-8">
-          {/* Recon ID */}
-          <div className="flex min-w-0 items-baseline gap-2 text-sm">
-            <span className="shrink-0 font-medium text-foreground">Recon ID:</span>
-            <code className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-              {result.reconId}
-            </code>
-          </div>
+          <ResultCard
+            summary={result.previews.summary}
+            payoutMonths={result.summaryStats.payoutMonths}
+            needsReview={result.summaryStats.needsReview}
+          />
 
-          {/* File summary — stack on mobile, inline on sm+ */}
-          <div className="mt-2 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
-            <p className="flex min-w-0 items-baseline gap-1">
-              <span className="shrink-0 font-medium text-foreground">Orders (T):</span>
-              <span className="truncate font-mono text-xs">{orders?.name ?? '—'}</span>
-            </p>
-            <span className="hidden text-border sm:inline">·</span>
-            <p className="flex min-w-0 items-baseline gap-1">
-              <span className="shrink-0 font-medium text-foreground">Orders (T-1):</span>
-              <span className="truncate font-mono text-xs">{ordersPrev?.name ?? '—'}</span>
-            </p>
-            <span className="hidden text-border sm:inline">·</span>
-            <p className="flex min-w-0 items-baseline gap-1">
-              <span className="shrink-0 font-medium text-foreground">Income:</span>
-              <span className="truncate font-mono text-xs">{income?.name ?? '—'}</span>
-            </p>
-          </div>
+          <UnmatchedBanner
+            count={result.unmatched.count}
+            rows={result.unmatched.rows}
+            missingOrderMonths={result.summaryStats.missingOrderMonths}
+            problems={result.summaryStats.problems}
+          />
 
-          {/* Summary cards */}
-          <div className="mt-4">
-            <SummaryCards
-              summary={result.previews.summary}
-              reconciliation={{
-                actualReleased: result.summaryStats.actualReleased,
-                releasedGap: result.summaryStats.releasedGap,
-                reconciliationFlagged: result.summaryStats.reconciliationFlagged,
-              }}
-            />
-          </div>
-
-          {/* Unmatched banner */}
-          {result.unmatched.count > 0 && (
-            <UnmatchedBanner count={result.unmatched.count} rows={result.unmatched.rows} />
-          )}
+          <details className="mt-1 text-sm text-muted-foreground">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-1 [&::-webkit-details-marker]:hidden">
+              Files used <ChevronDown className="h-4 w-4" aria-hidden />
+            </summary>
+            <dl className="space-y-2 pb-2 text-xs">
+              {[
+                ['Orders, this month', orders?.name],
+                ['Orders, last month', ordersPrev?.name],
+                ['Income', income?.name],
+                ['Recon ID', result.reconId],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd className="break-all font-mono text-foreground">{value ?? '—'}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
 
           {/* Tabs */}
           <ResultTabs
@@ -218,8 +195,8 @@ export default function Home() {
           {/* File pills */}
           <div className="grid gap-3 md:grid-cols-2">
             {[
-              { label: 'Orders export (current month)', file: orders },
-              { label: 'Orders export (previous month)', file: ordersPrev },
+              { label: 'Orders export (this month)', file: orders },
+              { label: 'Orders export (last month)', file: ordersPrev },
               { label: 'Income Released export', file: income },
             ].map(({ label, file }) => (
               <div
@@ -271,14 +248,14 @@ export default function Home() {
         <header>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">ShopeeRecon</h1>
           <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">
-            Reconcile two months of Shopee Orders exports with an Income Released export.
+            Add two months of orders and the income file for the month you were paid.
           </p>
         </header>
 
         {/* Dropzones */}
         <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <FileDropzone label="Orders export (current month, T)" file={orders} onFile={setOrders} />
-          <FileDropzone label="Orders export (previous month, T-1)" file={ordersPrev} onFile={setOrdersPrev} />
+          <FileDropzone label="Orders export (this month)" file={orders} onFile={setOrders} />
+          <FileDropzone label="Orders export (last month)" file={ordersPrev} onFile={setOrdersPrev} />
           <FileDropzone label="Income Released export" file={income} onFile={setIncome} />
         </div>
 
