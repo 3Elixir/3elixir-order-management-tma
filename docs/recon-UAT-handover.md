@@ -19,6 +19,7 @@ Concretely:
 8. **Labels changed.** "Attributed" is now "Our total", "Actual Released (Shopee)" is "Shopee paid" on screen, and "Unattributed" is "Difference". The older names below mean the same figures.
 9. **"Total Order Amount" now always means product sales before refunds**, on screen and in the Income Summary sheet. It used to show the released amount there. The Income Compiled column is now "Amount (S$)", and Product Breakdown ends with a Total row.
 10. **The Telegram message matches the screen**, including service fee, adjustments and any warning.
+11. **Simpler on a phone.** The result opens on what Shopee paid, then Products and Fees. "Our total" only appears when it differs. The line-by-line list (`SC`, `RT`, `BD` and so on) is in the Excel file, and under "All lines" on a wider screen.
 
 ## What to test
 

@@ -3,16 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
 import { monthList } from '~/lib/recon/periods';
 import type { UnmatchedRow } from '~/lib/recon/schema';
-import { fmtSGD } from './summary-cards';
+import { fmtSGD } from './result-card';
 
 type Props = {
   count: number;
   rows: UnmatchedRow[];
-  payoutMonths: string[];
   missingOrderMonths: string[];
 };
 
-export function UnmatchedBanner({ count, rows, payoutMonths, missingOrderMonths }: Props) {
+export function UnmatchedBanner({ count, rows, missingOrderMonths }: Props) {
   const [open, setOpen] = useState(false);
   const wrongMonth = missingOrderMonths.length > 0;
   if (count === 0 && !wrongMonth) return null;
@@ -42,20 +41,14 @@ export function UnmatchedBanner({ count, rows, payoutMonths, missingOrderMonths 
               ? `${count} payout${count === 1 ? ' has' : 's have'} no matching order`
               : 'Check your order files'}
           </AlertTitle>
-          <AlertDescription className="space-y-2">
+          <AlertDescription className="space-y-1">
             {wrongMonth && (
               <p>
-                The income file is for {monthList(payoutMonths)}, but there are no orders from{' '}
-                <strong>{monthList(missingOrderMonths)}</strong>. Upload the missing orders and run
-                it again.
+                Orders from <strong>{monthList(missingOrderMonths)}</strong> are missing. Add{' '}
+                {missingOrderMonths.length === 1 ? 'that file' : 'those files'} and run it again.
               </p>
             )}
-            {count > 0 && (
-              <p>
-                Shopee paid {fmtSGD(total)} for orders that aren&apos;t in your order files. It&apos;s
-                in the totals, but we can&apos;t tell which SKU it belongs to.
-              </p>
-            )}
+            {count > 0 && <p>They add up to {fmtSGD(total)}, shown as Unmatched below.</p>}
           </AlertDescription>
 
           {rows.length > 0 && (
@@ -63,7 +56,7 @@ export function UnmatchedBanner({ count, rows, payoutMonths, missingOrderMonths 
               <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2"
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-2"
                 aria-expanded={open}
               >
                 {open ? 'Hide' : 'Show'} these payouts
@@ -73,7 +66,7 @@ export function UnmatchedBanner({ count, rows, payoutMonths, missingOrderMonths 
               </button>
 
               {open && (
-                <ul className="mt-2 divide-y divide-yellow-200 rounded-md border border-yellow-300 bg-white/60 text-xs">
+                <ul className="max-h-80 divide-y overflow-y-auto divide-yellow-200 rounded-md border border-yellow-300 bg-white/60 text-xs">
                   {rows.map((r, i) => (
                     <li key={`${r.orderId}-${i}`} className="flex items-start justify-between gap-3 px-2 py-1.5">
                       <div className="min-w-0">
